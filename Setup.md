@@ -4,14 +4,16 @@ Instructions for configuring the homelab CoreOS mini PC after installation.
 
 ## Table of Contents
 - [[Prerequisites](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#prerequisites)](#prerequisites)
-- [[1. User Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#1-user-setup)](#1-user-setup)
-- [[2. Directory Structure](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#2-directory-structure)](#2-directory-structure)
-- [[3. WireGuard Configuration](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#3-wireguard-configuration)](#3-wireguard-configuration)
-- [[4. NFS Mounts Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#4-nfs-mounts-setup)](#4-nfs-mounts-setup)
-- [[5. Container Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#5-container-setup)](#5-container-setup)
+- [[User Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#user-setup)](#user-setup)
+- [[Directory Structure](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#directory-structure)](#directory-structure)
+- [[WireGuard Configuration](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#wireguard-configuration)](#wireguard-configuration)
+- [[NFS Mounts Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#nfs-mounts-setup)](#nfs-mounts-setup)
+- [[Container Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#container-setup)](#container-setup)
+  - [[Using Pre-installed Systemd Services](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#using-pre-installed-systemd-services)](#using-pre-installed-systemd-services)
+  - [[Manual Setup Methods](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#manual-setup-methods)](#manual-setup-methods)
   - [[Option A: Podman Compose (Recommended)](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#option-a-podman-compose-recommended)](#option-a-podman-compose-recommended)
   - [[Option B: Docker](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#option-b-docker)](#option-b-docker)
-- [[6. Service Deployment](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#6-service-deployment)](#6-service-deployment)
+- [[Service Deployment](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#service-deployment)](#service-deployment)
 - [[Troubleshooting](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#troubleshooting)](#troubleshooting)
 
 ---
@@ -24,7 +26,7 @@ Instructions for configuring the homelab CoreOS mini PC after installation.
 
 ---
 
-## 1. User Setup
+## User Setup
 You can use `core`, but it's cleaner to create a dedicated container user.
 
 ```bash
@@ -37,7 +39,7 @@ sudo su - dockeruser
 
 ---
 
-## 2. Directory Structure
+## Directory Structure
 
 Keep compose files and persistent data organized.
 
@@ -69,7 +71,7 @@ You can also combine all services into one `compose/docker-compose.yml` if prefe
 
 ---
 
-## 3. WireGuard Configuration
+## WireGuard Configuration
 
 WireGuard provides VPN connectivity for remote access and VPS tunneling.
 
@@ -123,7 +125,7 @@ sudo nano /etc/wireguard/wg0.conf
 
 ---
 
-## 4. NFS Mounts Setup
+## NFS Mounts Setup
 
 Access your NAS shares.
 
@@ -166,7 +168,7 @@ sudo mount -a
 
 ---
 
-## 5. Container Setup
+## Container Setup
 
 ### Using Pre-installed Systemd Services
 
@@ -335,7 +337,7 @@ sudo systemctl enable --now docker-compose-media
 
 ---
 
-## 6. Service Deployment
+## Service Deployment
 
 Deploy everything:
 
