@@ -145,14 +145,13 @@ WireGuard provides secure VPN connectivity for remote access and VPS tunneling.
 
 The WireGuard configuration lives in `/etc/wireguard/wg0.conf`. The image includes a template and helper scripts.
 
-### Generate WireGuard Keys and Configuration
+**Note for BlueBuild Image Users:** If you're using the custom BlueBuild image, WireGuard setup scripts and templates are already provided in `~/setup/wireguard-setup/` directory under the `core` user's home.
 
-If you cloned this repository, you can use the provided scripts:
+### Generate WireGuard Keys and Configuration
 
 ```bash
 # Navigate to the wireguard setup directory
-cd /usr/share/wireguard-setup  # If scripts are bundled
-# OR clone the repo and navigate to config/wireguard/
+cd ~/setup/wireguard-setup
 
 # 1. Generate all required keys
 ./generate-keys.sh
@@ -363,6 +362,16 @@ sudo mount -a
 ## 5. Container Setup
 
 Choose between Podman Compose (recommended for CoreOS/immutable systems) or Docker.
+
+**Note for BlueBuild Image Users:** If you're using the custom BlueBuild image (`ghcr.io/zoro11031/homelab-coreos-minipc`), compose templates and a `.env.example` are already provided in `~/setup/compose-setup/` directory under the `core` user's home. You can copy these templates to `/srv/containers/` as a starting point.
+
+```bash
+# Copy compose templates to working location
+cp -r ~/setup/compose-setup/* /srv/containers/
+cd /srv/containers
+```
+
+---
 
 ### Option A: Podman Compose (Recommended)
 
