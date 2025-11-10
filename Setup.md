@@ -4,16 +4,16 @@ This guide provides detailed instructions for setting up the homelab CoreOS mini
 
 ## Table of Contents
 
-- [[Prerequisites](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#prerequisites)](#prerequisites)
-- [[1. User Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#1-user-setup)](#1-user-setup)
-- [[2. Directory Structure](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#2-directory-structure)](#2-directory-structure)
-- [[3. WireGuard Configuration](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#3-wireguard-configuration)](#3-wireguard-configuration)
-- [[4. NFS Mounts Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#4-nfs-mounts-setup)](#4-nfs-mounts-setup)
-- [[5. Container Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#5-container-setup)](#5-container-setup)
-  - [[Option A: Podman Compose (Recommended)](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#option-a-podman-compose-recommended)](#option-a-podman-compose-recommended)
-  - [[Option B: Docker](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#option-b-docker)](#option-b-docker)
-- [[6. Service Deployment](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#6-service-deployment)](#6-service-deployment)
-- [[Troubleshooting](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#troubleshooting)](#troubleshooting)
+- [Prerequisites](#prerequisites)
+- [1. User Setup](#1-user-setup)
+- [2. Directory Structure](#2-directory-structure)
+- [3. WireGuard Configuration](#3-wireguard-configuration)
+- [4. NFS Mounts Setup](#4-nfs-mounts-setup)
+- [5. Container Setup](#5-container-setup)
+  - [Option A: Podman Compose (Recommended)](#option-a-podman-compose-recommended)
+  - [Option B: Docker](#option-b-docker)
+- [6. Service Deployment](#6-service-deployment)
+- [Troubleshooting](#troubleshooting)
 
 ---
 
