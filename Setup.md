@@ -141,13 +141,9 @@ sudo chown -R core:core /var/lib/containers/appdata
 
 WireGuard provides secure VPN connectivity for remote access and VPS tunneling.
 
-### Configuration Files Location
-
-The WireGuard configuration lives in `/etc/wireguard/wg0.conf`. The image includes a template and helper scripts.
-
-**Note for BlueBuild Image Users:** If you're using the custom BlueBuild image, WireGuard setup scripts and templates are already provided in `~/setup/wireguard-setup/` directory under the `core` user's home.
-
 ### Generate WireGuard Keys and Configuration
+
+The setup scripts are located in `~/setup/wireguard-setup/`:
 
 ```bash
 # Navigate to the wireguard setup directory
@@ -157,11 +153,13 @@ cd ~/setup/wireguard-setup
 ./generate-keys.sh
 
 # This creates:
-# - Server private/public key pair
-# - Peer keys for Desktop, VPS, iPhone, and Laptop
-# - A .env file with all keys
-# - Individual key files in keys/ directory
+# - keys/ directory with all key files
+# - .env file with all keys and WG_OUTBOUND_INTERFACE
+# - Server keys: server-private.key, server-public.key
+# - Peer keys for: Desktop, VPS, iPhone, Laptop (private, public, and preshared keys)
 ```
+
+The script will attempt to auto-detect your WAN interface and set `WG_OUTBOUND_INTERFACE` in the `.env` file. If detection fails or you need to change it, edit `.env` and update the value (e.g., `enp1s0`, `eno1`, etc.).
 
 ### Apply Configuration
 
@@ -169,44 +167,32 @@ cd ~/setup/wireguard-setup
 # 2. Generate wg0.conf from the template
 ./apply-config.sh
 
-# This reads the .env file and generates wg0.conf with all keys filled in
-```
-
-### Update Network Interface
-
-**Important**: The default template uses `eth0` as the network interface. Update this if your system uses a different interface:
-
-```bash
-# Find your network interface name
-ip link show
-
-# Common interface names:
-# - eth0 (common in VMs)
-# - enp1s0 (PCI Ethernet)
-# - eno1 (onboard Ethernet)
-# - wlan0 (wireless)
-
-# Edit the template or generated config to use your interface
-sudo nano /etc/wireguard/wg0.conf
-
-# Look for the PostUp/PostDown lines and update eth0 to your interface:
-# PostUp = iptables -A FORWARD -i %i -j ACCEPT; iptables -t nat -A POSTROUTING -o YOUR_INTERFACE -j MASQUERADE
+# This script:
+# - Reads keys from .env
+# - Validates WG_OUTBOUND_INTERFACE (auto-detects if not set)
+# - Substitutes placeholders in wg0.conf.template
+# - Generates wg0.conf with proper permissions (600)
 ```
 
 ### Export Peer Configurations
 
 ```bash
-# 3. Generate client configuration files
+# 3. Generate client configuration files for peers
 ./export-peer-configs.sh --endpoint your.public.ip:51820 \
     --allowed-ips 10.253.0.0/24 \
     --dns 1.1.1.1
 
-# Replace:
-# - your.public.ip: Your public IP or domain
-# - allowed-ips: Networks accessible through the VPN
-# - dns: DNS server for VPN clients
+# Options:
+# --endpoint: Required. Your public IP or domain with port (e.g., vpn.example.com:51820)
+# --allowed-ips: Networks accessible through VPN (default: 10.253.0.0/24)
+# --dns: Optional DNS server for clients (e.g., 1.1.1.1)
+# --output-dir: Directory for configs (default: ./peer-configs)
 
-# This creates QR codes and config files in peer-configs/
+# This creates individual .conf files in peer-configs/:
+# - desktop.conf
+# - vps.conf
+# - iphone.conf
+# - laptop.conf
 ```
 
 ### Deploy Configuration
@@ -229,27 +215,11 @@ sudo wg show
 - **Server IP**: `10.253.0.1/24` (NAB9 mini PC)
 - **Listen Port**: `51820`
 - **Network Range**: `10.253.0.0/24`
-- **Default Peers**:
-  - LAN-Desktop: `10.253.0.6/32`
+- **Configured Peers**:
+  - LAN-Desktop-Justin: `10.253.0.6/32`
   - VPS: `10.253.0.8/32`
   - iPhone: `10.253.0.9/32`
-  - Laptop: `10.253.0.11/32`
-
-### Manual Configuration (Without Scripts)
-
-If you prefer to configure manually:
-
-```bash
-# Generate server keys
-wg genkey | sudo tee /etc/wireguard/server_private.key
-sudo cat /etc/wireguard/server_private.key | wg pubkey | sudo tee /etc/wireguard/server_public.key
-
-# Generate peer keys (repeat for each peer)
-wg genkey | tee peer_private.key | wg pubkey > peer_public.key
-
-# Create /etc/wireguard/wg0.conf manually using the template as reference
-sudo nano /etc/wireguard/wg0.conf
-```
+  - Framework Laptop Justin: `10.253.0.11/32`
 
 ---
 
@@ -361,13 +331,14 @@ sudo mount -a
 
 ## 5. Container Setup
 
-Choose between Podman Compose (recommended for CoreOS/immutable systems) or Docker.
+### Setup Templates
 
-**Note for BlueBuild Image Users:** If you're using the custom BlueBuild image (`ghcr.io/zoro11031/homelab-coreos-minipc`), compose templates and a `.env.example` are already provided in `~/setup/compose-setup/` directory under the `core` user's home. You can copy these templates to `/srv/containers/` as a starting point.
+Compose templates and a `.env.example` are provided in `~/setup/compose-setup/`. Copy these to `/srv/containers/` as your starting point:
 
 ```bash
 # Copy compose templates to working location
-cp -r ~/setup/compose-setup/* /srv/containers/
+sudo cp -r ~/setup/compose-setup/* /srv/containers/
+sudo chown -R core:core /srv/containers
 cd /srv/containers
 ```
 
@@ -375,109 +346,73 @@ cd /srv/containers
 
 ### Option A: Podman Compose (Recommended)
 
-uCore/Fedora CoreOS comes with Podman pre-installed. Podman is daemonless and more aligned with CoreOS philosophy.
+Podman Compose is pre-installed in the image.
 
-**Note:** Podman Compose is already included in the custom uCore BlueBuild image (`ghcr.io/zoro11031/homelab-coreos-minipc`), so no additional installation is required.
+#### Setup Compose Files
 
-#### Create Compose Files
-
-Navigate to your compose directory and create compose files for your services:
-
-```bash
-cd /srv/containers/media
-```
-
-Create `compose.yml` (or `docker-compose.yml`):
-
-```yaml
-version: "3.9"
-
-services:
-  plex:
-    image: lscr.io/linuxserver/plex:latest
-    container_name: plex
-    network_mode: host
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/New_York
-      - VERSION=docker
-    volumes:
-      - /var/lib/containers/appdata/plex:/config
-      - /mnt/nas-media:/media:ro
-    devices:
-      - /dev/dri:/dev/dri  # Hardware transcoding
-    restart: unless-stopped
-
-  jellyfin:
-    image: lscr.io/linuxserver/jellyfin:latest
-    container_name: jellyfin
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/New_York
-    volumes:
-      - /var/lib/containers/appdata/jellyfin:/config
-      - /mnt/nas-media:/media:ro
-    ports:
-      - 8096:8096
-      - 8920:8920  # HTTPS
-    devices:
-      - /dev/dri:/dev/dri
-    restart: unless-stopped
-
-  overseerr:
-    image: lscr.io/linuxserver/overseerr:latest
-    container_name: overseerr
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/New_York
-    volumes:
-      - /var/lib/containers/appdata/overseerr:/config
-    ports:
-      - 5055:5055
-    restart: unless-stopped
-```
-
-#### Create Environment File
+Templates are provided in `~/setup/compose-setup/`:
+- `media.yml` - Plex, Jellyfin, Tautulli
+- `web.yml` - Overseerr, Wizarr, Organizr, Homepage
+- `cloud.yml` - Nextcloud (with PostgreSQL, Redis, Collabora) and Immich
+- `.env.example` - Environment variables template
 
 ```bash
-# Create .env file for sensitive data
-cat > /srv/containers/media/.env << 'EOF'
-# User/Group IDs (run `id` to find yours)
-PUID=1000
-PGID=1000
+# Copy templates to /srv/containers
+sudo cp ~/setup/compose-setup/*.yml /srv/containers/
+sudo cp ~/setup/compose-setup/.env.example /srv/containers/.env
 
-# Timezone
-TZ=America/New_York
+# Set ownership
+sudo chown -R core:core /srv/containers
 
-# Paths
-APPDATA_DIR=/var/lib/containers/appdata
-MEDIA_DIR=/mnt/nas-media
-
-# Service-specific variables
-PLEX_CLAIM=claim-xxxxxxxxxxxx
-EOF
+# Edit the .env file with your actual values
+cd /srv/containers
+nano .env
 ```
+
+#### Configure Environment Variables
+
+Edit `/srv/containers/.env` and configure:
+
+**Required:**
+- `PUID` / `PGID` - Your user/group IDs (run `id` to find)
+- `TZ` - Your timezone (e.g., `America/New_York`)
+- `APPDATA_PATH` - Path to appdata (default: `/var/lib/containers/appdata`)
+
+**Service-specific:**
+- `PLEX_CLAIM_TOKEN` - Get from https://plex.tv/claim
+- `NEXTCLOUD_DB_PASSWORD` - Database password
+- `NEXTCLOUD_TRUSTED_DOMAINS` - Your Nextcloud domain
+- `IMMICH_DB_PASSWORD` - Immich database password
+- `COLLABORA_PASSWORD` - Collabora admin password
+
+See `.env.example` for all available options.
 
 #### Start Services with Podman Compose
 
 ```bash
-cd /srv/containers/media
-podman-compose up -d
+# Start individual stacks
+cd /srv/containers
+podman-compose -f media.yml up -d
+podman-compose -f web.yml up -d
+podman-compose -f cloud.yml up -d
 
 # View logs
-podman-compose logs -f
+podman-compose -f media.yml logs -f
+
+# Stop services
+podman-compose -f media.yml down
+```
 
 # Stop services
 podman-compose down
 ```
 
-#### Create Systemd Service for Auto-Start
+#### Create Systemd Services for Auto-Start
+
+Create separate services for each stack:
 
 ```bash
-# Create a system-wide systemd service
+# Media stack service
 sudo nano /etc/systemd/system/podman-compose-media.service
 ```
 
@@ -490,9 +425,9 @@ After=network-online.target mnt-nas-media.mount
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-WorkingDirectory=/srv/containers/media
-ExecStart=/usr/local/bin/podman-compose up -d
-ExecStop=/usr/local/bin/podman-compose down
+WorkingDirectory=/srv/containers
+ExecStart=/usr/local/bin/podman-compose -f media.yml up -d
+ExecStop=/usr/local/bin/podman-compose -f media.yml down
 TimeoutStartSec=0
 
 [Install]
@@ -500,10 +435,61 @@ WantedBy=multi-user.target
 ```
 
 ```bash
-# Enable and start
+# Web stack service
+sudo nano /etc/systemd/system/podman-compose-web.service
+```
+
+```ini
+[Unit]
+Description=Podman Compose - Web Stack
+Requires=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/srv/containers
+ExecStart=/usr/local/bin/podman-compose -f web.yml up -d
+ExecStop=/usr/local/bin/podman-compose -f web.yml down
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+# Cloud stack service
+sudo nano /etc/systemd/system/podman-compose-cloud.service
+```
+
+```ini
+[Unit]
+Description=Podman Compose - Cloud Stack
+Requires=network-online.target
+After=network-online.target mnt-nas-nextcloud.mount mnt-nas-immich.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/srv/containers
+ExecStart=/usr/local/bin/podman-compose -f cloud.yml up -d
+ExecStop=/usr/local/bin/podman-compose -f cloud.yml down
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+# Enable and start services
 sudo systemctl daemon-reload
 sudo systemctl enable podman-compose-media
+sudo systemctl enable podman-compose-web
+sudo systemctl enable podman-compose-cloud
+
 sudo systemctl start podman-compose-media
+sudo systemctl start podman-compose-web
+sudo systemctl start podman-compose-cloud
 ```
 
 ---
@@ -531,30 +517,39 @@ sudo usermod -aG docker $USER
 # Log out and back in for group changes to take effect
 ```
 
-#### Create Docker Compose Files
+#### Setup Compose Files
 
-The compose file format is identical to Podman:
+Use the same templates from `~/setup/compose-setup/`:
 
 ```bash
-cd /srv/containers/media
-nano compose.yml
-# (Use the same compose file content as shown in Podman section)
+# Copy templates to /srv/containers
+sudo cp ~/setup/compose-setup/*.yml /srv/containers/
+sudo cp ~/setup/compose-setup/.env.example /srv/containers/.env
+
+# Set ownership
+sudo chown -R core:core /srv/containers
+
+# Edit the .env file
+cd /srv/containers
+nano .env
 ```
 
 #### Start Services with Docker Compose
 
 ```bash
-cd /srv/containers/media
-docker compose up -d
+cd /srv/containers
+docker compose -f media.yml up -d
+docker compose -f web.yml up -d
+docker compose -f cloud.yml up -d
 
 # View logs
-docker compose logs -f
+docker compose -f media.yml logs -f
 
 # Stop services
-docker compose down
+docker compose -f media.yml down
 ```
 
-#### Create Systemd Service for Docker Compose
+#### Create Systemd Services for Docker Compose
 
 ```bash
 sudo nano /etc/systemd/system/docker-compose-media.service
@@ -569,20 +564,27 @@ After=docker.service network-online.target mnt-nas-media.mount
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-WorkingDirectory=/srv/containers/media
-ExecStart=/usr/bin/docker compose up -d
-ExecStop=/usr/bin/docker compose down
+WorkingDirectory=/srv/containers
+ExecStart=/usr/bin/docker compose -f media.yml up -d
+ExecStop=/usr/bin/docker compose -f media.yml down
 TimeoutStartSec=0
 
 [Install]
 WantedBy=multi-user.target
 ```
 
+Create similar services for `web.yml` and `cloud.yml`, then enable:
+
 ```bash
 # Enable and start
 sudo systemctl daemon-reload
 sudo systemctl enable docker-compose-media
+sudo systemctl enable docker-compose-web
+sudo systemctl enable docker-compose-cloud
+
 sudo systemctl start docker-compose-media
+sudo systemctl start docker-compose-web
+sudo systemctl start docker-compose-cloud
 ```
 
 ---
@@ -591,19 +593,23 @@ sudo systemctl start docker-compose-media
 
 ### Complete Stack Deployment
 
-If you're using multiple compose files (recommended for organization):
+Deploy all stacks using the provided compose files:
 
 ```bash
-# Deploy all stacks
-cd /srv/containers/media && podman-compose up -d
-cd /srv/containers/web && podman-compose up -d
-cd /srv/containers/cloud && podman-compose up -d
+cd /srv/containers
+
+# Start all services
+podman-compose -f media.yml up -d
+podman-compose -f web.yml up -d
+podman-compose -f cloud.yml up -d
 ```
 
-Or with a single consolidated compose file:
+Or if using systemd services:
 
 ```bash
-cd /srv/containers && podman-compose up -d
+sudo systemctl start podman-compose-media
+sudo systemctl start podman-compose-web
+sudo systemctl start podman-compose-cloud
 ```
 
 ### Verify Services
@@ -616,17 +622,28 @@ docker ps
 
 # Check service health
 curl http://localhost:8096  # Jellyfin
-curl http://localhost:32400 # Plex
+curl http://localhost:32400 # Plex (if network_mode: host)
 curl http://localhost:5055  # Overseerr
+curl http://localhost:8080  # Nextcloud
+curl http://localhost:2283  # Immich
 ```
 
 ### Access Services
 
+**Media Services (Direct WAN Access):**
 - **Plex**: `http://your-ip:32400/web`
 - **Jellyfin**: `http://your-ip:8096`
+
+**Web Services (via VPS Proxy):**
 - **Overseerr**: `http://your-ip:5055`
-- **Nextcloud**: `http://your-ip:8080` (or via reverse proxy)
-- **Immich**: `http://your-ip:2283` (or via reverse proxy)
+- **Wizarr**: `http://your-ip:5690`
+- **Organizr**: `http://your-ip:9983`
+- **Homepage**: `http://your-ip:3000`
+
+**Cloud Services (via VPS Proxy):**
+- **Nextcloud**: `http://your-ip:8080`
+- **Collabora**: `http://your-ip:9980`
+- **Immich**: `http://your-ip:2283`
 
 ---
 
@@ -676,8 +693,8 @@ podman restart <container-name>
 docker restart <container-name>
 
 # Recreate containers
-cd /srv/containers/media
-podman-compose down && podman-compose up -d
+cd /srv/containers
+podman-compose -f media.yml down && podman-compose -f media.yml up -d
 ```
 
 ### Permission Issues
