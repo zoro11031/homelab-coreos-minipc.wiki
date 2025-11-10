@@ -1,106 +1,259 @@
 # Setup Guide
 
-This guide provides detailed instructions for setting up the homelab CoreOS mini PC after the initial installation.
+Quick guide for setting up the homelab CoreOS mini PC. This reflects my personal setup.
 
 ## Table of Contents
 
 - [Prerequisites](#prerequisites)
-- [1. User Setup](#1-user-setup)
-- [2. Directory Structure](#2-directory-structure)
-- [3. WireGuard Configuration](#3-wireguard-configuration)
-- [4. NFS Mounts Setup](#4-nfs-mounts-setup)
-- [5. Container Setup](#5-container-setup)
-  - [Option A: Podman Compose (Recommended)](#option-a-podman-compose-recommended)
-  - [Option B: Docker](#option-b-docker)
-- [6. Service Deployment](#6-service-deployment)
+- [Automated Setup (Recommended)](#automated-setup-recommended)
+  - [Quick Start](#quick-start)
+  - [What Gets Configured](#what-gets-configured)
+  - [Interactive Prompts](#interactive-prompts)
+- [Manual Setup](#manual-setup)
+  - [1. User Setup](#1-user-setup)
+  - [2. Directory Structure](#2-directory-structure)
+  - [3. WireGuard Configuration](#3-wireguard-configuration)
+  - [4. NFS Mounts Setup](#4-nfs-mounts-setup)
+  - [5. Container Setup](#5-container-setup)
+  - [6. Service Deployment](#6-service-deployment)
 - [Troubleshooting](#troubleshooting)
 
 ---
 
 ## Prerequisites
 
-- System successfully installed with Ignition configuration (see main README)
-- SSH access to the system as the `core` user
-- Network connectivity to your file server (if using NFS)
-- Your WireGuard endpoint details (if setting up VPN)
+Before you start, make sure you have:
+
+- System installed with the Ignition config (see main README)
+- SSH access as the `core` user
+- Network connection to your file server (if using NFS)
+- WireGuard endpoint details (if using VPN)
+- These packages in your image:  
+  `podman` or `docker`, `nfs-utils`, `wireguard-tools`
+
+---
+
+## Automated Setup (Recommended)
+
+Interactive bash scripts handle the full setup: users, directories, WireGuard, NFS, and containers.
+
+### Quick Start
+
+```bash
+cd ~/homelab-setup-scripts
+./homelab-setup.sh
+```
+
+Menu options:
+
+```
+[A] Run All Steps (Complete Setup)
+[Q] Quick Setup (Skip WireGuard)
+
+Individual Steps:
+[0] Pre-flight Check
+[1] User Setup
+[2] Directory Setup
+[3] WireGuard Setup
+[4] NFS Setup
+[5] Container Setup
+[6] Service Deployment
+
+[T] Troubleshooting Tool
+[S] Show Setup Status
+```
+
+For a first-time setup:
+
+* `[A]` → full setup (includes WireGuard)
+* `[Q]` → skip WireGuard
+
+### What Gets Configured
+
+1. **Container Runtime**
+   * Choose Docker or Podman
+   * Auto-detect installed runtimes
+   * Uses correct compose commands
+
+2. **User Account**
+   * Dedicated user for containers (recommended)
+   * Groups, subuid/subgid for rootless containers
+   * Uses that user's UID/GID for container ownership
+   * You keep using `core` to run scripts
+
+3. **Directory Structure**
+   * `/srv/containers/{media,web,cloud}/` for compose files
+   * `/var/lib/containers/appdata/` for persistent data
+   * `/mnt/nas-*` for NFS mounts
+
+4. **WireGuard VPN** (optional)
+   * Generates server + peer keys
+   * Auto-detects WAN interface
+   * Builds config from templates
+   * Exports peer configs
+
+5. **NFS Mounts**
+   * Uses systemd mount units
+   * Tests server connectivity
+   * Enables mounts
+
+6. **Container Services**
+   * Copies compose templates
+   * Creates `.env` from your inputs
+   * Applies passwords, tokens, and ownership
+
+7. **Service Deployment**
+   * Enables systemd services
+   * Pulls images
+   * Starts services and checks basic health
+
+### Interactive Prompts
+
+Examples of what you'll be asked:
+
+**Container runtime:**
+
+```
+Multiple container runtimes detected:
+  1. Podman (rootless, recommended for UBlue uCore)
+  2. Docker
+
+Select container runtime [1]:
+```
+
+**User configuration:**
+
+```
+SECURITY BEST PRACTICE:
+Create a dedicated user for container management separate from your admin user.
+
+Options:
+  1. Create a new dedicated user (RECOMMENDED)
+  2. Use current user (core) - not recommended for production
+
+Choose option [1]: 1
+Enter new username for container management [containeruser]: myhomelabuser
+```
+
+**NFS server:**
+
+```
+NFS server IP address [192.168.7.10]: 192.168.1.50
+```
+
+**Service passwords:**
+
+```
+Nextcloud admin password: ********
+Nextcloud database password: ********
+Immich database password: ********
+```
+
+### Configuration Storage
+
+Settings are saved to `~/.homelab-setup.conf`:
+
+```bash
+CONTAINER_RUNTIME=podman
+SETUP_USER=myhomelabuser
+PUID=1001
+PGID=1001
+TZ=America/Chicago
+APPDATA_PATH=/var/lib/containers/appdata
+NFS_SERVER=192.168.1.50
+```
+
+### Post-Setup
+
+After automated setup:
+
+1. Access services at the URLs printed by the script
+2. Configure each service through its web UI
+3. Use the troubleshooting helper if needed:
+   `./scripts/troubleshoot.sh`
+
+---
+
+## Manual Setup
+
+Manual setup is useful if you want to customize behavior or troubleshoot specific parts.
+
+> The automated scripts perform all of these steps. Only do this manually if you want full control.
 
 ---
 
 ## 1. User Setup
 
-While you can run everything as the `core` user, it's recommended to create a dedicated user for managing containers.
+Recommended: a dedicated non-admin user for containers.
 
-### Create a Docker Management User
+> Automated setup: lets you choose current user or a new user and configures everything, including subuid/subgid.
 
-```bash
-# Create a dedicated user for managing containers
-sudo useradd -m -s /bin/bash dockeruser
+### Create a Container Management User
 
-# Add the user to necessary groups
-sudo usermod -aG wheel dockeruser  # sudo access
-sudo usermod -aG docker dockeruser # if using Docker
-
-# Set a password for the new user
-sudo passwd dockeruser
-```
-
-### Switch to the Docker User
+Example choices: `containeruser`, `homelabuser`, `dockeruser`, or anything you prefer.
 
 ```bash
-# Switch to the new user
-sudo su - dockeruser
+# Replace USERNAME with your chosen user
+sudo useradd -m -s /bin/bash USERNAME
 
-# Or use the core user if preferred
-# All remaining commands can be run as either user
+sudo usermod -aG wheel USERNAME      # sudo access
+sudo usermod -aG podman USERNAME     # if using Podman
+sudo usermod -aG docker USERNAME     # if using Docker
+
+sudo passwd USERNAME
+
+# Rootless container support
+echo "USERNAME:100000:65536" | sudo tee -a /etc/subuid
+echo "USERNAME:100000:65536" | sudo tee -a /etc/subgid
 ```
+
+Switch to that user when needed:
+
+```bash
+sudo su - USERNAME
+```
+
+Use `USERNAME` consistently throughout this guide.
 
 ---
 
 ## 2. Directory Structure
 
-Set up a consistent directory structure for your container configurations and application data.
+Create a standard layout for compose files and app data.
 
-### Create Compose Directory Structure
+> Automated setup: creates `/srv/containers/{media,web,cloud}/` and `/var/lib/containers/appdata/` and sets ownership.
+
+### Compose Directories
 
 ```bash
-# Create main compose directory (system-wide location)
-sudo mkdir -p /srv/containers
+# Recommended
+sudo mkdir -p /srv/containers/media
+sudo mkdir -p /srv/containers/web
+sudo mkdir -p /srv/containers/cloud
+sudo chown -R USERNAME:USERNAME /srv/containers
 
-# Create subdirectories for different service stacks
-sudo mkdir -p /srv/containers/media      # Media services (Plex, Jellyfin, etc.)
-sudo mkdir -p /srv/containers/web        # Web services (Overseerr, Wizarr)
-sudo mkdir -p /srv/containers/cloud      # Cloud services (Nextcloud, Immich)
-
-# Set appropriate ownership (assuming dockeruser)
-sudo chown -R dockeruser:dockeruser /srv/containers
+# Alternative: in home
+mkdir -p ~/compose/{media,web,cloud}
 ```
 
-### Create Application Data Directory
+### Application Data
 
 ```bash
-# Create appdata directory for persistent container data
+# Recommended
 sudo mkdir -p /var/lib/containers/appdata
+sudo mkdir -p /var/lib/containers/appdata/{plex,jellyfin,tautulli,overseerr,wizarr,organizr,homepage,nextcloud,nextcloud-db,nextcloud-redis,collabora,immich,immich-db,immich-redis,immich-ml}
+sudo chown -R USERNAME:USERNAME /var/lib/containers/appdata
 
-# Create subdirectories for each service
-sudo mkdir -p /var/lib/containers/appdata/plex
-sudo mkdir -p /var/lib/containers/appdata/jellyfin
-sudo mkdir -p /var/lib/containers/appdata/overseerr
-sudo mkdir -p /var/lib/containers/appdata/wizarr
-sudo mkdir -p /var/lib/containers/appdata/nextcloud
-sudo mkdir -p /var/lib/containers/appdata/immich
-sudo mkdir -p /var/lib/containers/appdata/postgres
-sudo mkdir -p /var/lib/containers/appdata/redis
-
-# Set appropriate ownership (assuming dockeruser)
-sudo chown -R dockeruser:dockeruser /var/lib/containers/appdata
+# Alternative: in home
+mkdir -p ~/appdata/{plex,jellyfin,overseerr,wizarr,nextcloud,immich,postgres,redis}
 ```
 
-### Recommended Directory Structure
+### Recommended Layout
 
 ```
-/srv/containers/            # Container orchestration files
+/srv/containers/
 ├── media/
-│   ├── compose.yml (or docker-compose.yml)
+│   ├── compose.yml
 │   └── .env
 ├── web/
 │   ├── compose.yml
@@ -109,7 +262,7 @@ sudo chown -R dockeruser:dockeruser /var/lib/containers/appdata
     ├── compose.yml
     └── .env
 
-/var/lib/containers/appdata/  # Application persistent data
+/var/lib/containers/appdata/
 ├── plex/
 ├── jellyfin/
 ├── overseerr/
@@ -120,11 +273,11 @@ sudo chown -R dockeruser:dockeruser /var/lib/containers/appdata
 └── redis/
 ```
 
-### Alternative: Consolidated Structure
+Single-file alternative:
 
 ```
 /srv/containers/
-├── compose.yml             # All services in one file
+├── compose.yml
 └── .env
 
 /var/lib/containers/appdata/
@@ -135,121 +288,120 @@ sudo chown -R dockeruser:dockeruser /var/lib/containers/appdata
 
 ## 3. WireGuard Configuration
 
-WireGuard provides secure VPN connectivity for remote access and VPS tunneling.
+WireGuard provides secure remote access and VPS tunneling.
 
-### Generate WireGuard Keys and Configuration
+### Locations
 
-The setup scripts are located in `~/setup/wireguard-setup/`:
+* Main config: `/etc/wireguard/wg0.conf`
+* Scripts: `~/setup/wireguard-setup/`
+
+### Generate Keys & Base Config
 
 ```bash
-# Navigate to the wireguard setup directory
 cd ~/setup/wireguard-setup
-
-# 1. Generate all required keys
 ./generate-keys.sh
-
-# This creates:
-# - keys/ directory with all key files
-# - .env file with all keys and WG_OUTBOUND_INTERFACE
-# - Server keys: server-private.key, server-public.key
-# - Peer keys for: Desktop, VPS, iPhone, Laptop (private, public, and preshared keys)
 ```
 
-The script will attempt to auto-detect your WAN interface and set `WG_OUTBOUND_INTERFACE` in the `.env` file. If detection fails or you need to change it, edit `.env` and update the value (e.g., `enp1s0`, `eno1`, etc.).
+This creates:
+
+* `keys/` with server + peer keys
+* `.env` with key values and `WG_OUTBOUND_INTERFACE`
+* Keys for: Desktop, VPS, iPhone, Laptop
+
+If interface auto-detection is wrong or fails, edit `.env` and adjust `WG_OUTBOUND_INTERFACE` (for example `enp1s0`, `eno1`).
 
 ### Apply Configuration
 
 ```bash
-# 2. Generate wg0.conf from the template
 ./apply-config.sh
-
-# This script:
-# - Reads keys from .env
-# - Validates WG_OUTBOUND_INTERFACE (auto-detects if not set)
-# - Substitutes placeholders in wg0.conf.template
-# - Generates wg0.conf with proper permissions (600)
 ```
 
-### Export Peer Configurations
+This:
+
+* Reads keys from `.env`
+* Validates or auto-detects outbound interface
+* Generates `wg0.conf` from `wg0.conf.template`
+* Sets correct file permissions
+
+### Export Peer Configs
 
 ```bash
-# 3. Generate client configuration files for peers
 ./export-peer-configs.sh --endpoint your.public.ip:51820 \
     --allowed-ips 10.253.0.0/24 \
     --dns 1.1.1.1
-
-# Options:
-# --endpoint: Required. Your public IP or domain with port (e.g., vpn.example.com:51820)
-# --allowed-ips: Networks accessible through VPN (default: 10.253.0.0/24)
-# --dns: Optional DNS server for clients (e.g., 1.1.1.1)
-# --output-dir: Directory for configs (default: ./peer-configs)
-
-# This creates individual .conf files in peer-configs/:
-# - desktop.conf
-# - vps.conf
-# - iphone.conf
-# - laptop.conf
 ```
 
-### Deploy Configuration
+Options:
+
+* `--endpoint`: IP or domain with port (required)
+* `--allowed-ips`: VPN network (default `10.253.0.0/24`)
+* `--dns`: optional DNS server
+* `--output-dir`: defaults to `./peer-configs`
+
+Creates:
+
+* `peer-configs/desktop.conf`
+* `peer-configs/vps.conf`
+* `peer-configs/iphone.conf`
+* `peer-configs/laptop.conf`
+
+### Deploy WireGuard
 
 ```bash
-# Copy the generated config to the system location
 sudo cp wg0.conf /etc/wireguard/wg0.conf
 sudo chmod 600 /etc/wireguard/wg0.conf
-
-# Enable and start the WireGuard service
 sudo systemctl enable wg-quick@wg0
 sudo systemctl start wg-quick@wg0
-
-# Verify it's running
 sudo wg show
 ```
 
 ### WireGuard Network Details
 
-- **Server IP**: `10.253.0.1/24` (NAB9 mini PC)
-- **Listen Port**: `51820`
-- **Network Range**: `10.253.0.0/24`
-- **Configured Peers**:
-  - LAN-Desktop-Justin: `10.253.0.6/32`
-  - VPS: `10.253.0.8/32`
-  - iPhone: `10.253.0.9/32`
-  - Framework Laptop Justin: `10.253.0.11/32`
+* Server IP: `10.253.0.1/24`
+* Port: `51820`
+* Range: `10.253.0.0/24`
+* Peers:
+  * LAN desktop: `10.253.0.6/32`
+  * VPS: `10.253.0.8/32`
+  * iPhone: `10.253.0.9/32`
+  * Framework laptop: `10.253.0.11/32`
+
+### Manual Configuration (Optional)
+
+```bash
+wg genkey | sudo tee /etc/wireguard/server_private.key
+sudo cat /etc/wireguard/server_private.key | wg pubkey | sudo tee /etc/wireguard/server_public.key
+
+wg genkey | tee peer_private.key | wg pubkey > peer_public.key
+
+sudo nano /etc/wireguard/wg0.conf
+```
 
 ---
 
 ## 4. NFS Mounts Setup
 
-NFS mounts provide access to media and data stored on your file server.
+Mount NFS shares so containers can access NAS data.
 
-### Create Mount Points
+### Mount Points
 
 ```bash
-# Create directories where NFS shares will be mounted
 sudo mkdir -p /mnt/nas-media
 sudo mkdir -p /mnt/nas-nextcloud
 sudo mkdir -p /mnt/nas-immich
 sudo mkdir -p /mnt/nas-photos
 ```
 
-### Configure NFS Mounts
+### Systemd Mount Units
 
-The image includes systemd mount units in `/etc/systemd/system/`. You may need to update the NFS server IP.
-
-#### Update Mount Units
-
-If your NFS server IP differs from `192.168.7.10`, update the mount files:
+Systemd mount files live in `/etc/systemd/system/`. Adjust the NFS server IP as needed.
 
 ```bash
-# Find all mount units
 ls /etc/systemd/system/*.mount
-
-# Edit each one to update the NFS server IP
 sudo nano /etc/systemd/system/mnt-nas-media.mount
 ```
 
-Example mount unit (`/etc/systemd/system/mnt-nas-media.mount`):
+Example: `/etc/systemd/system/mnt-nas-media.mount`
 
 ```ini
 [Unit]
@@ -259,7 +411,7 @@ Wants=network-online.target
 Before=docker.service
 
 [Mount]
-What=192.168.7.10:/mnt/storage/Media    # Update this IP
+What=192.168.7.10:/mnt/storage/Media
 Where=/mnt/nas-media
 Type=nfs
 Options=ro,hard,intr,rsize=131072,wsize=131072,tcp,timeo=600,retrans=2,_netdev
@@ -271,144 +423,139 @@ WantedBy=multi-user.target
 WantedBy=remote-fs.target
 ```
 
-#### Enable and Start Mounts
+Enable and start:
 
 ```bash
-# Reload systemd to pick up changes
 sudo systemctl daemon-reload
-
-# Enable mounts to start at boot
 sudo systemctl enable mnt-nas-media.mount
 sudo systemctl enable mnt-nas-nextcloud.mount
 sudo systemctl enable mnt-nas-immich.mount
 
-# Start mounts now
 sudo systemctl start mnt-nas-media.mount
 sudo systemctl start mnt-nas-nextcloud.mount
 sudo systemctl start mnt-nas-immich.mount
 
-# Verify mounts
 df -h | grep nas
 mount | grep nfs
 ```
 
-### Alternative: Using /etc/fstab
-
-If you prefer traditional fstab entries instead of systemd mount units:
+### `/etc/fstab` Alternative
 
 ```bash
-# Edit fstab
 sudo nano /etc/fstab
+```
 
-# Add NFS mount entries
+Example entries:
+
+```bash
 192.168.7.10:/mnt/storage/Media      /mnt/nas-media      nfs  defaults,ro,_netdev  0 0
 192.168.7.10:/mnt/storage/Nextcloud  /mnt/nas-nextcloud  nfs  defaults,rw,_netdev  0 0
 192.168.7.10:/mnt/storage/Photos     /mnt/nas-photos     nfs  defaults,ro,_netdev  0 0
+```
 
-# Mount all
+Apply:
+
+```bash
 sudo mount -a
 ```
 
-**Note**: The `_netdev` option is crucial - it tells systemd to wait for the network before trying to mount.
+Key options:
 
-### NFS Mount Options Explained
-
-- `ro` / `rw`: Read-only or read-write
-- `hard`: Retry indefinitely if server is unreachable (recommended for critical data)
-- `soft`: Timeout and return error if server unreachable (alternative)
-- `intr`: Allow interrupting NFS operations
-- `rsize=131072,wsize=131072`: 128KB read/write buffer size (optimal for gigabit)
-- `tcp`: Use TCP instead of UDP
-- `timeo=600`: 60 second timeout (600 deciseconds)
-- `retrans=2`: Number of retransmissions before failing
-- `_netdev`: Wait for network before mounting
+* `_netdev`: delay mount until network is up
+* `ro` / `rw`: read-only / read-write
+* `hard`, `intr`, `rsize`, `wsize`, `tcp`, `timeo`, `retrans`: performance and reliability tuning
 
 ---
 
 ## 5. Container Setup
 
+You can use Podman or Docker. Podman is recommended for uCore.
+
 ### Setup Templates
 
-Compose templates and a `.env.example` are provided in `~/setup/compose-setup/`. Copy these to `/srv/containers/` as your starting point:
+Compose templates and `.env.example` live in `~/setup/compose-setup/`.
 
 ```bash
-# Copy compose templates to working location
 sudo cp -r ~/setup/compose-setup/* /srv/containers/
 sudo chown -R core:core /srv/containers
 cd /srv/containers
 ```
 
----
+> Automated setup: detects your runtime, sets the correct compose command, and populates the `.env` file.
+
+### Runtime Choice
+
+**Podman (recommended on uCore):**
+
+* Daemonless
+* Rootless containers
+* Good systemd integration
+* Pre-installed on uCore
+
+**Docker:**
+
+* Well-known ecosystem
+* Requires daemon
+* Must be layered onto uCore
+
+Scripts support both.
 
 ### Option A: Podman Compose (Recommended)
 
-Podman Compose is pre-installed in the image.
+Podman Compose is pre-installed.
 
-#### Setup Compose Files
+#### Compose Files
 
-Templates are provided in `~/setup/compose-setup/`:
-- `media.yml` - Plex, Jellyfin, Tautulli
-- `web.yml` - Overseerr, Wizarr, Organizr, Homepage
-- `cloud.yml` - Nextcloud (with PostgreSQL, Redis, Collabora) and Immich
-- `.env.example` - Environment variables template
+Templates:
+
+* `media.yml` → Plex, Jellyfin, Tautulli
+* `web.yml` → Overseerr, Wizarr, Organizr, Homepage
+* `cloud.yml` → Nextcloud stack + Immich
+* `.env.example` → environment template
 
 ```bash
-# Copy templates to /srv/containers
 sudo cp ~/setup/compose-setup/*.yml /srv/containers/
 sudo cp ~/setup/compose-setup/.env.example /srv/containers/.env
-
-# Set ownership
 sudo chown -R dockeruser:dockeruser /srv/containers
 
-# Edit the .env file with your actual values
 cd /srv/containers
 nano .env
 ```
 
-#### Configure Environment Variables
+#### Environment Variables
 
-Edit `/srv/containers/.env` and configure:
+Configure in `/srv/containers/.env`:
 
-**Required:**
-- `PUID` / `PGID` - Your user/group IDs (run `id` to find)
-- `TZ` - Your timezone (e.g., `America/New_York`)
-- `APPDATA_PATH` - Path to appdata (default: `/var/lib/containers/appdata`)
+* `PUID`, `PGID` → from `id` for your container user
+* `TZ` → timezone, for example `America/Chicago`
+* `APPDATA_PATH` → usually `/var/lib/containers/appdata`
+* Service-specific secrets:
+  * `PLEX_CLAIM_TOKEN`
+  * `NEXTCLOUD_DB_PASSWORD`
+  * `NEXTCLOUD_TRUSTED_DOMAINS`
+  * `IMMICH_DB_PASSWORD`
+  * `COLLABORA_PASSWORD`
 
-**Service-specific:**
-- `PLEX_CLAIM_TOKEN` - Get from https://plex.tv/claim
-- `NEXTCLOUD_DB_PASSWORD` - Database password
-- `NEXTCLOUD_TRUSTED_DOMAINS` - Your Nextcloud domain
-- `IMMICH_DB_PASSWORD` - Immich database password
-- `COLLABORA_PASSWORD` - Collabora admin password
+Use `.env.example` as a reference.
 
-See `.env.example` for all available options.
-
-#### Start Services with Podman Compose
+#### Start Services (Podman Compose)
 
 ```bash
-# Start individual stacks
 cd /srv/containers
+
 podman-compose -f media.yml up -d
 podman-compose -f web.yml up -d
 podman-compose -f cloud.yml up -d
 
-# View logs
 podman-compose -f media.yml logs -f
-
-# Stop services
-podman-compose -f media.yml down
+# podman-compose -f media.yml down
 ```
 
-# Stop services
-podman-compose down
-```
+#### Systemd Services (Podman)
 
-#### Create Systemd Services for Auto-Start
-
-Create separate services for each stack:
+Media stack:
 
 ```bash
-# Media stack service
 sudo nano /etc/systemd/system/podman-compose-media.service
 ```
 
@@ -430,8 +577,9 @@ TimeoutStartSec=0
 WantedBy=multi-user.target
 ```
 
+Web stack:
+
 ```bash
-# Web stack service
 sudo nano /etc/systemd/system/podman-compose-web.service
 ```
 
@@ -453,8 +601,9 @@ TimeoutStartSec=0
 WantedBy=multi-user.target
 ```
 
+Cloud stack:
+
 ```bash
-# Cloud stack service
 sudo nano /etc/systemd/system/podman-compose-cloud.service
 ```
 
@@ -476,42 +625,32 @@ TimeoutStartSec=0
 WantedBy=multi-user.target
 ```
 
-```bash
-# Enable and start services
-sudo systemctl daemon-reload
-sudo systemctl enable podman-compose-media
-sudo systemctl enable podman-compose-web
-sudo systemctl enable podman-compose-cloud
+Enable:
 
-sudo systemctl start podman-compose-media
-sudo systemctl start podman-compose-web
-sudo systemctl start podman-compose-cloud
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable podman-compose-media podman-compose-web podman-compose-cloud
+sudo systemctl start podman-compose-media podman-compose-web podman-compose-cloud
 ```
 
 ---
 
 ### Option B: Docker
 
-Docker and Docker Compose are pre-installed in the image.
+Docker and Compose are pre-installed in the image in this setup.
 
-#### Setup Compose Files
-
-Use the same templates from `~/setup/compose-setup/`:
+#### Compose Files
 
 ```bash
-# Copy templates to /srv/containers
 sudo cp ~/setup/compose-setup/*.yml /srv/containers/
 sudo cp ~/setup/compose-setup/.env.example /srv/containers/.env
-
-# Set ownership
 sudo chown -R dockeruser:dockeruser /srv/containers
 
-# Edit the .env file
 cd /srv/containers
 nano .env
 ```
 
-#### Start Services with Docker Compose
+#### Start Services (Docker Compose)
 
 ```bash
 cd /srv/containers
@@ -519,14 +658,13 @@ docker compose -f media.yml up -d
 docker compose -f web.yml up -d
 docker compose -f cloud.yml up -d
 
-# View logs
 docker compose -f media.yml logs -f
-
-# Stop services
-docker compose -f media.yml down
+# docker compose -f media.yml down
 ```
 
-#### Create Systemd Services for Docker Compose
+#### Systemd Services (Docker)
+
+Media:
 
 ```bash
 sudo nano /etc/systemd/system/docker-compose-media.service
@@ -550,167 +688,131 @@ TimeoutStartSec=0
 WantedBy=multi-user.target
 ```
 
-Create similar services for `web.yml` and `cloud.yml`, then enable:
+Repeat for `web.yml` and `cloud.yml`, then:
 
 ```bash
-# Enable and start
 sudo systemctl daemon-reload
-sudo systemctl enable docker-compose-media
-sudo systemctl enable docker-compose-web
-sudo systemctl enable docker-compose-cloud
-
-sudo systemctl start docker-compose-media
-sudo systemctl start docker-compose-web
-sudo systemctl start docker-compose-cloud
+sudo systemctl enable docker-compose-media docker-compose-web docker-compose-cloud
+sudo systemctl start docker-compose-media docker-compose-web docker-compose-cloud
 ```
 
 ---
 
 ## 6. Service Deployment
 
-### Complete Stack Deployment
-
-Deploy all stacks using the provided compose files:
+### Deploy
 
 ```bash
 cd /srv/containers
 
-# Start all services
+# Podman
 podman-compose -f media.yml up -d
 podman-compose -f web.yml up -d
 podman-compose -f cloud.yml up -d
+
+# Or via systemd
+sudo systemctl start podman-compose-media podman-compose-web podman-compose-cloud
 ```
 
-Or if using systemd services:
+Same idea for Docker if you chose Docker.
+
+### Verify
 
 ```bash
-sudo systemctl start podman-compose-media
-sudo systemctl start podman-compose-web
-sudo systemctl start podman-compose-cloud
+podman ps   # or docker ps
+
+curl http://localhost:8096   # Jellyfin
+curl http://localhost:32400  # Plex (host mode)
+curl http://localhost:5055   # Overseerr
+curl http://localhost:8080   # Nextcloud
+curl http://localhost:2283   # Immich
 ```
 
-### Verify Services
+### Access URLs
 
-```bash
-# Check running containers
-podman ps
-# OR
-docker ps
+Media (direct):
 
-# Check service health
-curl http://localhost:8096  # Jellyfin
-curl http://localhost:32400 # Plex (if network_mode: host)
-curl http://localhost:5055  # Overseerr
-curl http://localhost:8080  # Nextcloud
-curl http://localhost:2283  # Immich
-```
+* Plex: `http://your-ip:32400/web`
+* Jellyfin: `http://your-ip:8096`
 
-### Access Services
+Web (typically via VPS proxy):
 
-**Media Services (Direct WAN Access):**
-- **Plex**: `http://your-ip:32400/web`
-- **Jellyfin**: `http://your-ip:8096`
+* Overseerr: `http://your-ip:5055`
+* Wizarr: `http://your-ip:5690`
+* Organizr: `http://your-ip:9983`
+* Homepage: `http://your-ip:3000`
 
-**Web Services (via VPS Proxy):**
-- **Overseerr**: `http://your-ip:5055`
-- **Wizarr**: `http://your-ip:5690`
-- **Organizr**: `http://your-ip:9983`
-- **Homepage**: `http://your-ip:3000`
+Cloud (typically via VPS proxy):
 
-**Cloud Services (via VPS Proxy):**
-- **Nextcloud**: `http://your-ip:8080`
-- **Collabora**: `http://your-ip:9980`
-- **Immich**: `http://your-ip:2283`
+* Nextcloud: `http://your-ip:8080`
+* Collabora: `http://your-ip:9980`
+* Immich: `http://your-ip:2283`
 
 ---
 
 ## Troubleshooting
 
-### NFS Mounts Not Working
+You can also use `./scripts/troubleshoot.sh` from the scripts directory.
+
+### NFS
 
 ```bash
-# Check NFS server connectivity
 ping 192.168.7.10
-
-# Test manual mount
 sudo mount -t nfs 192.168.7.10:/mnt/storage/Media /mnt/nas-media
-
-# Check mount status
 systemctl status mnt-nas-media.mount
-
-# View detailed logs
 journalctl -u mnt-nas-media.mount -f
 ```
 
-### WireGuard Connection Issues
+### WireGuard
 
 ```bash
-# Check WireGuard status
 sudo wg show
-
-# View WireGuard logs
 journalctl -u wg-quick@wg0 -f
-
-# Restart WireGuard
 sudo systemctl restart wg-quick@wg0
-
-# Test connectivity to peer
 ping 10.253.0.8  # VPS
 ```
 
-### Container Issues
+### Containers
 
 ```bash
-# View container logs
 podman logs <container-name>
 docker logs <container-name>
 
-# Restart a specific container
 podman restart <container-name>
 docker restart <container-name>
 
-# Recreate containers
 cd /srv/containers
 podman-compose -f media.yml down && podman-compose -f media.yml up -d
 ```
 
-### Permission Issues
+### Permissions
 
 ```bash
-# Fix appdata permissions
 sudo chown -R 1000:1000 /var/lib/containers/appdata
-
-# Check SELinux context (if enabled)
 ls -Z /var/lib/containers/appdata
 
-# Fix SELinux labels if needed
 sudo semanage fcontext -a -t container_file_t "/var/lib/containers/appdata(/.*)?"
 sudo restorecon -Rv /var/lib/containers/appdata
 ```
 
-### System Updates Breaking Things
+### System Updates
 
 ```bash
-# Rollback to previous deployment
 sudo rpm-ostree rollback
 sudo systemctl reboot
 
-# Pin current deployment to prevent updates
 sudo rpm-ostree status
-sudo ostree admin pin 0  # Pin index 0
+sudo ostree admin pin 0
 ```
 
 ---
 
 ## Next Steps
 
-After completing this setup:
-
-1. Configure each service through its web interface
-2. Set up reverse proxy (Nginx Proxy Manager) on VPS if using WireGuard tunnel
+1. Configure each service via web UI
+2. Set up reverse proxy (for example Nginx Proxy Manager on VPS over WireGuard)
 3. Configure SSL certificates
-4. Set up backups for appdata
-5. Implement monitoring (optional)
-6. Configure Fail2ban for additional security
+4. Set up backups for `/var/lib/containers/appdata`
+5. Optional: add monitoring and Fail2ban
 
-For more information, see the main [README](../README.md).
+See the main `README.md` for more detail on architecture and design choices.
