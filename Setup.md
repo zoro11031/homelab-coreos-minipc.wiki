@@ -3,18 +3,18 @@
 Instructions for configuring the homelab CoreOS mini PC after installation.
 
 ## Table of Contents
-- [[Prerequisites](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#prerequisites)](#prerequisites)
-- [[User Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#user-setup)](#user-setup)
-- [[Directory Structure](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#directory-structure)](#directory-structure)
-- [[WireGuard Configuration](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#wireguard-configuration)](#wireguard-configuration)
-- [[NFS Mounts Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#nfs-mounts-setup)](#nfs-mounts-setup)
-- [[Container Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#container-setup)](#container-setup)
-  - [[Using Pre-installed Systemd Services](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#using-pre-installed-systemd-services)](#using-pre-installed-systemd-services)
-  - [[Manual Setup Methods](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#manual-setup-methods)](#manual-setup-methods)
-  - [[Option A: Podman Compose (Recommended)](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#option-a-podman-compose-recommended)](#option-a-podman-compose-recommended)
-  - [[Option B: Docker](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#option-b-docker)](#option-b-docker)
-- [[Service Deployment](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#service-deployment)](#service-deployment)
-- [[Troubleshooting](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#troubleshooting)](#troubleshooting)
+- [Prerequisites](#prerequisites)
+- [User Setup](#user-setup)
+- [Directory Structure](#directory-structure)
+- [WireGuard Configuration](#wireguard-configuration)
+- [NFS Mounts Setup](#nfs-mounts-setup)
+- [Container Setup](#container-setup)
+  - [Using Pre-installed Systemd Services](#using-pre-installed-systemd-services)
+  - [Manual Setup Methods](#manual-setup-methods)
+  - [Option A: Podman Compose (Recommended)](#option-a-podman-compose-recommended)
+  - [Option B: Docker](#option-b-docker)
+- [Service Deployment](#service-deployment)
+- [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -412,4 +412,4 @@ sudo systemctl reboot
 4. Schedule backups for appdata
 5. (Optional) Monitoring + Fail2ban
 
-For more info, see the [[main README](https://github.com/zoro11031/homelab-coreos-minipc#)](https://github.com/zoro11031/homelab-coreos-minipc#).
+For more info, see the [main README](https://github.com/zoro11031/homelab-coreos-minipc#).
