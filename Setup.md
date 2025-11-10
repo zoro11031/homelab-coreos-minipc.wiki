@@ -4,19 +4,19 @@ Quick guide for setting up the homelab CoreOS mini PC. This reflects my personal
 
 ## Table of Contents
 
-- [[Prerequisites](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#prerequisites)](#prerequisites)
-- [[Automated Setup (Recommended)](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#automated-setup-recommended)](#automated-setup-recommended)
-  - [[Quick Start](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#quick-start)](#quick-start)
-  - [[What Gets Configured](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#what-gets-configured)](#what-gets-configured)
-  - [[Interactive Prompts](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#interactive-prompts)](#interactive-prompts)
-- [[Manual Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#manual-setup)](#manual-setup)
-  - [[1. User Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#1-user-setup)](#1-user-setup)
-  - [[2. Directory Structure](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#2-directory-structure)](#2-directory-structure)
-  - [[3. WireGuard Configuration](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#3-wireguard-configuration)](#3-wireguard-configuration)
-  - [[4. NFS Mounts Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#4-nfs-mounts-setup)](#4-nfs-mounts-setup)
-  - [[5. Container Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#5-container-setup)](#5-container-setup)
-  - [[6. Service Deployment](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#6-service-deployment)](#6-service-deployment)
-- [[Troubleshooting](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#troubleshooting)](#troubleshooting)
+- [Prerequisites](#prerequisites)
+- [Automated Setup (Recommended)](#automated-setup-recommended)
+  - [Quick Start](#quick-start)
+  - [What Gets Configured](#what-gets-configured)
+  - [Interactive Prompts](#interactive-prompts)
+- [Manual Setup](#manual-setup)
+  - [1. User Setup](#1-user-setup)
+  - [2. Directory Structure](#2-directory-structure)
+  - [3. WireGuard Configuration](#3-wireguard-configuration)
+  - [4. NFS Mounts Setup](#4-nfs-mounts-setup)
+  - [5. Container Setup](#5-container-setup)
+  - [6. Service Deployment](#6-service-deployment)
+- [Troubleshooting](#troubleshooting)
 
 ---
 
