@@ -712,4 +712,4 @@ After completing this setup:
 5. Implement monitoring (optional)
 6. Configure Fail2ban for additional security
 
-For more information, see the main [README](../README.md).
+For more information, see the main [README](https://github.com/zoro11031/homelab-coreos-minipc#).
