@@ -4,16 +4,16 @@ This guide provides detailed instructions for setting up the homelab CoreOS mini
 
 ## Table of Contents
 
-- [Prerequisites](#prerequisites)
-- [1. User Setup](#1-user-setup)
-- [2. Directory Structure](#2-directory-structure)
-- [3. WireGuard Configuration](#3-wireguard-configuration)
-- [4. NFS Mounts Setup](#4-nfs-mounts-setup)
-- [5. Container Setup](#5-container-setup)
-  - [Option A: Podman Compose (Recommended)](#option-a-podman-compose-recommended)
-  - [Option B: Docker](#option-b-docker)
-- [6. Service Deployment](#6-service-deployment)
-- [Troubleshooting](#troubleshooting)
+- [[Prerequisites](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#prerequisites)](#prerequisites)
+- [[1. User Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#1-user-setup)](#1-user-setup)
+- [[2. Directory Structure](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#2-directory-structure)](#2-directory-structure)
+- [[3. WireGuard Configuration](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#3-wireguard-configuration)](#3-wireguard-configuration)
+- [[4. NFS Mounts Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#4-nfs-mounts-setup)](#4-nfs-mounts-setup)
+- [[5. Container Setup](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#5-container-setup)](#5-container-setup)
+  - [[Option A: Podman Compose (Recommended)](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#option-a-podman-compose-recommended)](#option-a-podman-compose-recommended)
+  - [[Option B: Docker](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#option-b-docker)](#option-b-docker)
+- [[6. Service Deployment](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#6-service-deployment)](#6-service-deployment)
+- [[Troubleshooting](https://github.com/zoro11031/homelab-coreos-minipc/wiki/Setup/_edit#troubleshooting)](#troubleshooting)
 
 ---
 
@@ -71,10 +71,8 @@ sudo mkdir -p /srv/containers/media      # Media services (Plex, Jellyfin, etc.)
 sudo mkdir -p /srv/containers/web        # Web services (Overseerr, Wizarr)
 sudo mkdir -p /srv/containers/cloud      # Cloud services (Nextcloud, Immich)
 
-# Set appropriate ownership
-sudo chown -R core:core /srv/containers
-# OR if using dockeruser:
-# sudo chown -R dockeruser:dockeruser /srv/containers
+# Set appropriate ownership (assuming dockeruser)
+sudo chown -R dockeruser:dockeruser /srv/containers
 ```
 
 ### Create Application Data Directory
@@ -93,10 +91,8 @@ sudo mkdir -p /var/lib/containers/appdata/immich
 sudo mkdir -p /var/lib/containers/appdata/postgres
 sudo mkdir -p /var/lib/containers/appdata/redis
 
-# Set appropriate ownership
-sudo chown -R core:core /var/lib/containers/appdata
-# OR if using dockeruser:
-# sudo chown -R dockeruser:dockeruser /var/lib/containers/appdata
+# Set appropriate ownership (assuming dockeruser)
+sudo chown -R dockeruser:dockeruser /var/lib/containers/appdata
 ```
 
 ### Recommended Directory Structure
@@ -362,7 +358,7 @@ sudo cp ~/setup/compose-setup/*.yml /srv/containers/
 sudo cp ~/setup/compose-setup/.env.example /srv/containers/.env
 
 # Set ownership
-sudo chown -R core:core /srv/containers
+sudo chown -R dockeruser:dockeruser /srv/containers
 
 # Edit the .env file with your actual values
 cd /srv/containers
@@ -496,26 +492,7 @@ sudo systemctl start podman-compose-cloud
 
 ### Option B: Docker
 
-If you prefer Docker over Podman:
-
-#### Install Docker
-
-```bash
-# Layer Docker onto the CoreOS system
-sudo rpm-ostree install docker-ce docker-ce-cli containerd.io docker-compose-plugin
-
-# Reboot to apply
-sudo systemctl reboot
-
-# After reboot, enable and start Docker
-sudo systemctl enable docker
-sudo systemctl start docker
-
-# Add your user to docker group
-sudo usermod -aG docker $USER
-
-# Log out and back in for group changes to take effect
-```
+Docker and Docker Compose are pre-installed in the image.
 
 #### Setup Compose Files
 
@@ -527,7 +504,7 @@ sudo cp ~/setup/compose-setup/*.yml /srv/containers/
 sudo cp ~/setup/compose-setup/.env.example /srv/containers/.env
 
 # Set ownership
-sudo chown -R core:core /srv/containers
+sudo chown -R dockeruser:dockeruser /srv/containers
 
 # Edit the .env file
 cd /srv/containers
