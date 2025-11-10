@@ -3,7 +3,7 @@
 Instructions for configuring the homelab CoreOS mini PC after installation.
 
 ## Table of Contents
-- [Prerequisites](#prerequisites)
+- [Prerequisites]
 - [User Setup](#user-setup)
 - [Directory Structure](#directory-structure)
 - [WireGuard Configuration](#wireguard-configuration)
