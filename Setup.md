@@ -368,16 +368,7 @@ Choose between Podman Compose (recommended for CoreOS/immutable systems) or Dock
 
 uCore/Fedora CoreOS comes with Podman pre-installed. Podman is daemonless and more aligned with CoreOS philosophy.
 
-#### Install Podman Compose
-
-```bash
-# Install podman-compose
-pip3 install --user podman-compose
-
-# OR use the system package if available
-sudo rpm-ostree install podman-compose
-sudo systemctl reboot
-```
+**Note:** Podman Compose is already included in the custom uCore BlueBuild image (`ghcr.io/zoro11031/homelab-coreos-minipc`), so no additional installation is required.
 
 #### Create Compose Files
 
